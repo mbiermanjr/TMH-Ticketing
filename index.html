@@ -1,0 +1,305 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0"><title>TMH Service Desk Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: app shell — top bar with role switcher, content column, slide-in detail panels */
+:root{
+  --bg:#F4F6FA; --surface:#FFFFFF; --sunk:#EEF1F6; --line:#D6DDE8; --fg:#1B2433; --muted:#5B677A;
+  --navy:#1F3864; --navy-fg:#FFFFFF; --accent:#2F6FD6; --accent-soft:#E6EEFB;
+  --crit:#C62828; --crit-soft:#FDECEA; --high:#B85C00; --high-soft:#FFF0E0;
+  --med:#8A6D00; --med-soft:#FFF6D6; --low:#2E7D32; --low-soft:#E7F4E8;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F141C; --surface:#171E29; --sunk:#1E2735; --line:#2C3748; --fg:#E6EBF2; --muted:#9AA6B8;
+  --navy:#16223A; --navy-fg:#E6EBF2; --accent:#6EA0F0; --accent-soft:#1D2D48;
+  --crit:#F07A72; --crit-soft:#3A1E1E; --high:#F0A35A; --high-soft:#3A2A18; --med:#E3C35A; --med-soft:#332D16; --low:#7CC883; --low-soft:#1B3220; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F141C; --surface:#171E29; --sunk:#1E2735; --line:#2C3748; --fg:#E6EBF2; --muted:#9AA6B8;
+  --navy:#16223A; --navy-fg:#E6EBF2; --accent:#6EA0F0; --accent-soft:#1D2D48;
+  --crit:#F07A72; --crit-soft:#3A1E1E; --high:#F0A35A; --high-soft:#3A2A18; --med:#E3C35A; --med-soft:#332D16; --low:#7CC883; --low-soft:#1B3220; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--navy)}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--navy);color:var(--navy-fg)}
+.top-in{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1180px;margin:0 auto}
+.brand{font-weight:700;letter-spacing:.01em;font-size:15px}
+.brand small{display:block;font-weight:500;opacity:.75;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.roles{display:flex;gap:4px;background:rgba(255,255,255,.08);padding:3px;border-radius:8px;flex-wrap:wrap}
+.roles button{background:transparent;color:var(--navy-fg);border:0;padding:6px 11px;border-radius:6px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;opacity:.8}
+.roles button[aria-pressed="true"]{background:var(--navy-fg);color:var(--navy);opacity:1}
+.who{font-size:12px;opacity:.85}
+nav.sub{background:var(--surface);border-bottom:1px solid var(--line)}
+.sub-in{display:flex;gap:4px;overflow-x:auto;max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.sub-in a{padding:11px 12px;color:var(--muted);text-decoration:none;font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
+.sub-in a.on{color:var(--fg);border-bottom-color:var(--accent)}
+main{max-width:1180px;margin:0 auto;padding-block:22px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:22px;margin:0 0 4px;text-wrap:balance} h2{font-size:16px;margin:0 0 10px}
+.lead{color:var(--muted);margin:0 0 18px;max-width:70ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tile .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.tile .l{font-size:12px;color:var(--muted)}
+.tile.warn .v{color:var(--crit)}
+.action-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.action{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;font:inherit;color:inherit;cursor:pointer}
+.action:hover,.action:focus-visible{border-color:var(--accent)}
+.action b{font-size:15px} .action span{color:var(--muted)}
+label{display:block;font-weight:600;font-size:12.5px;margin-bottom:5px}
+.req{color:var(--crit)}
+input,select,textarea{width:100%;font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+input[readonly]{background:var(--sunk);color:var(--muted)}
+textarea{min-height:96px;resize:vertical}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.field{display:flex;flex-direction:column;min-width:0}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 16px}
+.form .full{grid-column:1/-1}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.err{font-size:12px;color:var(--crit);margin-top:4px}
+.notice{background:var(--high-soft);border:1px solid var(--high);color:var(--fg);border-radius:8px;padding:10px 12px;font-size:13px}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:16px}
+.btn{font:inherit;font-weight:600;border-radius:7px;padding:9px 16px;cursor:pointer;border:1px solid var(--navy)}
+.btn.p{background:var(--navy);color:var(--navy-fg)}
+:root[data-theme="dark"] .btn.p{background:var(--accent);border-color:var(--accent);color:#0F141C}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.p{background:var(--accent);border-color:var(--accent);color:#0F141C}}
+.btn.s{background:var(--surface);color:var(--fg);border-color:var(--line)}
+.radios{display:flex;flex-wrap:wrap;gap:8px}
+.radios label{display:flex;align-items:center;gap:6px;font-weight:500;border:1px solid var(--line);border-radius:20px;padding:5px 12px;cursor:pointer;margin:0}
+.radios input{width:auto}
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line);background:var(--sunk);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr.click{cursor:pointer} tbody tr.click:hover td{background:var(--accent-soft)}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.key{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.Critical{background:var(--crit-soft);color:var(--crit)} .High{background:var(--high-soft);color:var(--high)}
+.Medium{background:var(--med-soft);color:var(--med)} .Low{background:var(--low-soft);color:var(--low)}
+.st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.st.Open::before{background:var(--accent)} .st.In-progress::before{background:var(--high)} .st.Waiting-for-customer::before{background:var(--med)}
+.st.Escalated::before{background:var(--crit)} .st.Resolved::before{background:var(--low)}
+.sla{font-weight:600;white-space:nowrap} .sla.ok{color:var(--low)} .sla.risk{color:var(--high)} .sla.br{color:var(--crit)}
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;align-items:flex-end}
+.filters .field{width:180px}
+.detail{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.detail{grid-template-columns:1fr}}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:500}
+.timeline{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+.cmt{border-left:3px solid var(--line);padding:2px 0 2px 12px}
+.cmt.internal{border-left-color:var(--high)}
+.cmt .meta{font-size:12px;color:var(--muted)}
+.tag{font-size:11px;font-weight:600;color:var(--high);margin-left:6px}
+.confirm{text-align:center;padding:34px 18px}
+.confirm .bigkey{font-family:var(--mono);font-size:30px;margin:10px 0;color:var(--accent)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;z-index:20}
+.back{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;padding:0;margin-bottom:10px}
+.bar{height:10px;border-radius:5px;background:var(--sunk);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.foot{color:var(--muted);font-size:12px;margin-top:28px;display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between}
+.linkbtn{background:none;border:0;color:var(--accent);font:inherit;cursor:pointer;padding:0;text-decoration:underline}
+@media (prefers-reduced-motion:no-preference){.toast{animation:pop .2s ease-out}@keyframes pop{from{opacity:0;transform:translate(-50%,8px)}}}
+</style>
+
+<header class="top"><div class="top-in">
+  <div class="brand">TMH Software Service Desk<small>Jira Service Management · Prototype</small></div>
+  <div class="roles" role="group" aria-label="View as">
+    <button data-role="customer">Customer</button>
+    <button data-role="agent">Red team agent</button>
+    <button data-role="psirt">PSIRT analyst</button>
+    <button data-role="am">Account manager</button>
+  </div>
+  <div class="who" id="who"></div>
+</div></header>
+<nav class="sub"><div class="sub-in" id="subnav"></div></nav>
+<main id="app"></main>
+
+<script>
+const ROLES={
+  customer:{who:'Dana Ruiz · Northwind Health',tabs:[['portal','Portal home'],['submit','Submit a request'],['mine','My requests']],home:'portal'},
+  agent:{who:'Thomas Curiel · Red Team',tabs:[['queue','Ticket queue']],home:'queue'},
+  psirt:{who:'Mark Bierman · PSIRT',tabs:[['queue','PSIRT queue']],home:'queue'},
+  am:{who:'Hob Lucas · Account Manager',tabs:[['dash','Customer dashboard'],['aging','Aging report']],home:'dash'}
+};
+const TYPES=['Engagement scheduling','Report question','Retest request','Access or credential issue','Billing question','Vulnerability report'];
+const SLA={Critical:24,High:72,Medium:120,Low:240}; // resolution hours (working)
+const AM={'Northwind Health':'Hob Lucas','Contoso Bank':'Hob Lucas','Fabrikam Retail':'Marcus Hill','Tailspin Air':'Marcus Hill'};
+const NOW=new Date('2026-12-14T10:00:00');
+function seed(){return {next:1205,nextPsirt:218,tickets:[
+ {key:'TMH-PSIRT-0217',customer:'Northwind Health',contact:'Dana Ruiz',type:'Vulnerability report',summary:'Auth bypass on Recon Agent update endpoint',priority:'High',status:'In progress',assignee:'M. Bierman',created:'2026-11-27T09:42',psirt:{product:'TMH Recon Agent',versions:'4.2.0 – 4.2.3',cvss:8.1,cve:'Pending',due:'2027-02-25'},comments:[{by:'Dana Ruiz',at:'2026-11-27T09:42',text:'Found while testing our deployment. Proof of concept is ready to share securely.'},{by:'M. Bierman',at:'2026-11-27T11:05',text:'Reproduced on 4.2.2 in the lab. Account manager notified (High).',internal:true}]},
+ {key:'TMH-1175',customer:'Contoso Bank',contact:'Lee Park',type:'Access or credential issue',summary:'VPN credentials for retest expired',priority:'Critical',status:'Escalated',assignee:'K. Lee',created:'2026-12-03T08:15',comments:[{by:'Lee Park',at:'2026-12-03T08:15',text:'Our testers cannot reach the jump host.'}]},
+ {key:'TMH-1188',customer:'Northwind Health',contact:'Dana Ruiz',type:'Retest request',summary:'Retest of remediated findings F-07 and F-11',priority:'High',status:'In progress',assignee:'T. Curiel',created:'2026-12-08T13:20',comments:[{by:'Dana Ruiz',at:'2026-12-08T13:20',text:'We patched F-07 and F-11. Please retest before our audit.'},{by:'T. Curiel',at:'2026-12-09T09:00',text:'Retest booked for Dec 15.'}]},
+ {key:'TMH-1192',customer:'Fabrikam Retail',contact:'Sam Ortiz',type:'Engagement scheduling',summary:'Schedule Q1 2027 phishing assessment',priority:'Medium',status:'Open',assignee:'',created:'2026-12-04T10:00',comments:[]},
+ {key:'TMH-1197',customer:'Tailspin Air',contact:'Ops Team',type:'Retest request',summary:'Ready for retest of web app findings',priority:'Medium',status:'In progress',assignee:'T. Curiel',created:'2026-12-09T15:30',comments:[]},
+ {key:'TMH-1201',customer:'Northwind Health',contact:'Dana Ruiz',type:'Report question',summary:'Clarify risk rating on finding F-03',priority:'Medium',status:'Waiting for customer',assignee:'H. Lucas',created:'2026-12-11T09:10',comments:[{by:'H. Lucas',at:'2026-12-11T14:00',text:'Can you confirm which environment F-03 was seen in?'}]},
+ {key:'TMH-1204',customer:'Fabrikam Retail',contact:'Sam Ortiz',type:'Billing question',summary:'Invoice shows wrong PO number',priority:'Low',status:'Open',assignee:'D. Chen',created:'2026-12-12T16:45',comments:[]}
+]}}
+let S;
+try{S=JSON.parse(localStorage.getItem('tmh-proto-v2')||'null')}catch(e){S=null}
+if(!S)S=seed();
+let role='customer';try{role=localStorage.getItem('tmh-role-v2')||'customer'}catch(e){}
+function save(){try{localStorage.setItem('tmh-proto-v2',JSON.stringify(S));localStorage.setItem('tmh-role-v2',role)}catch(e){}}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=d=>new Date(d).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const ageDays=t=>Math.max(0,Math.floor((NOW-new Date(t.created))/864e5));
+function slaState(t){
+  if(t.status==='Resolved')return['ok','Met'];
+  if(t.type==='Vulnerability report'){const left=(new Date(t.psirt?.due||NOW)-NOW)/864e5;return left<0?['br','Breached']:left<14?['risk','At risk']:['ok','On track']}
+  const used=ageDays(t)*24, lim=SLA[t.priority]; if(used>lim)return['br','Breached']; if(used>lim*.75)return['risk','At risk']; return['ok','On track'];
+}
+function sev(c){c=+c;if(!(c>=0&&c<=10))return'';return c>=9?'Critical':c>=7?'High':c>=4?'Medium':c>0?'Low':'None'}
+function toast(m){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
+const pill=p=>`<span class="pill ${p}">${p}</span>`;
+const st=s=>`<span class="st ${s.replace(/ /g,'-')}">${s}</span>`;
+
+let view=null, param=null;
+function go(v,p){view=v;param=p??null;render();window.scrollTo(0,0)}
+function setRole(r){role=r;save();go(ROLES[r].home)}
+
+function render(){
+  document.querySelectorAll('.roles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===role));
+  $('#who').textContent='Signed in as '+ROLES[role].who;
+  $('#subnav').innerHTML=ROLES[role].tabs.map(([v,l])=>`<a href="#" data-v="${v}" class="${v===view?'on':''}">${l}</a>`).join('');
+  const f={portal,submit,confirm:confirmV,mine,cdetail,queue,adetail,triage,dash,aging}[view]||portal;
+  $('#app').innerHTML=f()+`<div class="foot"><span>Prototype with sample data. "Today" is fixed to Dec 14, 2026 (go-live) so ages and SLAs stay consistent.</span><button class="linkbtn" id="reset">Reset demo data</button></div>`;
+  bind();
+}
+
+/* ---------- Customer ---------- */
+const myT=()=>S.tickets.filter(t=>t.customer==='Northwind Health');
+function portal(){const open=myT().filter(t=>t.status!=='Resolved').length;return `
+<h1>How can we help, Dana?</h1><p class="lead">Submit a new request or check on one you already sent. Every request gets a ticket ID, and you can follow its status here at any time.</p>
+<div class="action-cards">
+ <button class="action" data-go="submit"><b>Submit a request</b><span>Retests, report questions, scheduling, access issues, or billing.</span></button>
+ <button class="action" data-go="mine"><b>My requests (${open} open)</b><span>See status, replies, and history for Northwind Health.</span></button>
+ <button class="action" data-go="submit" data-type="Vulnerability report"><b>Report a vulnerability</b><span>Goes straight to the PSIRT team. Do not attach exploit code here.</span></button>
+</div>
+<div class="card" style="margin-top:16px"><h2>Prefer email?</h2><p style="margin:0">You can still email <b class="key">support@tmhsoftware.example</b>. We create a ticket automatically and reply with your ticket ID.</p></div>`}
+let pre=null;
+function submit(){const t=pre||'';return `
+<button class="back" data-go="portal">← Portal home</button>
+<h1>Submit a request</h1><p class="lead">Fields marked <span class="req">*</span> are required. You will get a ticket ID as soon as you submit.</p>
+<form class="card" id="newf" novalidate><div class="form">
+ <div class="field"><label for="f-name">Name</label><input id="f-name" readonly value="Dana Ruiz"></div>
+ <div class="field"><label for="f-co">Company</label><input id="f-co" readonly value="Northwind Health"></div>
+ <div class="field"><label for="f-type">Request type <span class="req">*</span></label><select id="f-type"><option value="">Choose a type</option>${TYPES.map(x=>`<option ${x===t?'selected':''}>${x}</option>`).join('')}</select><div class="err" id="e-type" hidden>Choose a request type.</div></div>
+ <div class="field"><label for="f-urg">How urgent is this? <span class="req">*</span></label><select id="f-urg"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select><div class="hint">We confirm the final priority during triage.</div></div>
+ <div class="field full"><label for="f-sum">Summary <span class="req">*</span></label><input id="f-sum" maxlength="120" placeholder="One line, for example: Retest of findings F-07 and F-11"><div class="err" id="e-sum" hidden>Add a short summary.</div></div>
+ <div class="field full"><label for="f-desc">Description <span class="req">*</span></label><textarea id="f-desc" placeholder="What do you need, and by when?"></textarea><div class="err" id="e-desc" hidden>Describe what you need.</div></div>
+ <div class="full notice"><b>Security notice:</b> do not paste findings, evidence, or passwords. If we need sensitive files, your account manager will send a secure upload link.</div>
+</div><div class="btnrow"><button type="button" class="btn s" data-go="portal">Cancel</button><button class="btn p" type="submit">Submit request</button></div></form>`}
+function confirmV(){const t=S.tickets.find(x=>x.key===param);return `
+<div class="card confirm"><div style="color:var(--muted);font-weight:600">Request received</div><div class="bigkey">${esc(t.key)}</div>
+<p style="max-width:52ch;margin:0 auto 6px">We emailed this ticket ID to dana.ruiz@northwindhealth.example. ${t.type==='Vulnerability report'?'The PSIRT team will acknowledge it within 4 business hours.':'Your account manager, Hob Lucas, can see it now.'}</p>
+<div class="btnrow" style="justify-content:center"><button class="btn s" data-go="submit">Submit another</button><button class="btn p" data-open="${t.key}">View request</button></div></div>`}
+function mine(){const rows=myT().sort((a,b)=>new Date(b.created)-new Date(a.created));return `
+<h1>My requests</h1><p class="lead">All requests from Northwind Health. Select one to see replies and history.</p>
+<div class="tblwrap"><table><thead><tr><th>Ticket</th><th>Summary</th><th>Type</th><th>Status</th><th>Created</th></tr></thead><tbody>
+${rows.map(t=>`<tr class="click" data-open="${t.key}" tabindex="0"><td class="key">${t.key}</td><td>${esc(t.summary)}</td><td>${t.type}</td><td>${st(t.status)}</td><td>${fmt(t.created)}</td></tr>`).join('')}
+</tbody></table></div>`}
+function cdetail(){const t=S.tickets.find(x=>x.key===param);const pub=t.comments.filter(c=>!c.internal);return `
+<button class="back" data-go="mine">← My requests</button>
+<h1><span class="key">${t.key}</span> ${esc(t.summary)}</h1><p class="lead">${t.type} · ${st(t.status)}</p>
+<div class="detail"><div class="card"><h2>Conversation</h2><div class="timeline">${pub.length?pub.map(c=>`<div class="cmt"><div class="meta">${esc(c.by)} · ${fmt(c.at)}</div>${esc(c.text)}</div>`).join(''):'<p class="hint">No replies yet. We will email you when someone responds.</p>'}</div>
+<div class="field" style="margin-top:14px"><label for="c-reply">Add a reply</label><textarea id="c-reply"></textarea></div><div class="btnrow"><button class="btn p" id="c-send">Send reply</button></div></div>
+<div class="card"><h2>Details</h2><dl class="kv"><dt>Status</dt><dd>${t.status}</dd><dt>Created</dt><dd>${fmt(t.created)}</dd><dt>Assigned to</dt><dd>${t.assignee?'TMH team member':'Not yet assigned'}</dd><dt>Account manager</dt><dd>${AM[t.customer]}</dd></dl></div></div>`}
+
+/* ---------- Agents ---------- */
+let filt={status:'Open items',pri:'All'};
+function queue(){
+  const ps=role==='psirt';
+  let rows=S.tickets.filter(t=>ps?t.type==='Vulnerability report':t.type!=='Vulnerability report');
+  if(filt.status==='Open items')rows=rows.filter(t=>t.status!=='Resolved'); else if(filt.status!=='All')rows=rows.filter(t=>t.status===filt.status);
+  if(filt.pri!=='All')rows=rows.filter(t=>t.priority===filt.pri);
+  const order={Critical:0,High:1,Medium:2,Low:3};rows.sort((a,b)=>order[a.priority]-order[b.priority]||ageDays(b)-ageDays(a));
+  const all=S.tickets.filter(t=>ps?t.type==='Vulnerability report':t.type!=='Vulnerability report');
+  const unassigned=all.filter(t=>!t.assignee&&t.status!=='Resolved').length, br=all.filter(t=>slaState(t)[0]==='br').length;
+  return `<h1>${ps?'PSIRT queue':'Ticket queue'}</h1><p class="lead">${ps?'Vulnerability reports only. These tickets are restricted to PSIRT and the customer\'s account manager.':'Customer requests routed to the red team, sorted by priority and then age.'}</p>
+<div class="tiles"><div class="tile"><div class="v">${all.filter(t=>t.status!=='Resolved').length}</div><div class="l">Open</div></div><div class="tile"><div class="v">${unassigned}</div><div class="l">Unassigned</div></div><div class="tile ${br?'warn':''}"><div class="v">${br}</div><div class="l">SLA breached</div></div></div>
+<div class="filters"><div class="field"><label for="q-st">Status</label><select id="q-st">${['Open items','All','Open','In progress','Waiting for customer','Escalated','Resolved'].map(x=>`<option ${x===filt.status?'selected':''}>${x}</option>`).join('')}</select></div>
+<div class="field"><label for="q-pr">Priority</label><select id="q-pr">${['All','Critical','High','Medium','Low'].map(x=>`<option ${x===filt.pri?'selected':''}>${x}</option>`).join('')}</select></div></div>
+<div class="tblwrap"><table><thead><tr><th>Ticket</th><th>Customer</th><th>Summary</th><th>Priority</th><th>Status</th><th>Assignee</th><th class="num">Age (days)</th><th>SLA</th></tr></thead><tbody>
+${rows.length?rows.map(t=>{const[s,l]=slaState(t);return `<tr class="click" data-agent="${t.key}" tabindex="0"><td class="key">${t.key}</td><td>${t.customer}</td><td>${esc(t.summary)}</td><td>${pill(t.priority)}</td><td>${st(t.status)}</td><td>${t.assignee||'<i>Unassigned</i>'}</td><td class="num">${ageDays(t)}</td><td class="sla ${s}">${l}</td></tr>`}).join(''):`<tr><td colspan="8" class="hint">No tickets match these filters.</td></tr>`}
+</tbody></table></div>`}
+function adetail(){const t=S.tickets.find(x=>x.key===param);const ps=t.type==='Vulnerability report';const[s,l]=slaState(t);return `
+<button class="back" data-go="queue">← Back to queue</button>
+<h1><span class="key">${t.key}</span> ${esc(t.summary)}</h1><p class="lead">${t.customer} · ${esc(t.contact)} · ${t.type}</p>
+<div class="detail"><div class="card"><h2>Activity</h2><div class="timeline">${t.comments.length?t.comments.map(c=>`<div class="cmt ${c.internal?'internal':''}"><div class="meta">${esc(c.by)} · ${fmt(c.at)}${c.internal?'<span class="tag">INTERNAL</span>':''}</div>${esc(c.text)}</div>`).join(''):'<p class="hint">No comments yet.</p>'}</div>
+<div class="field" style="margin-top:14px"><label for="a-cmt">Add a comment</label><textarea id="a-cmt"></textarea></div>
+<div class="radios" style="margin-top:8px"><label><input type="radio" name="vis" value="pub" checked> Reply to customer</label><label><input type="radio" name="vis" value="int"> Internal note</label></div>
+<div class="btnrow"><button class="btn p" id="a-send">Add comment</button></div></div>
+<div class="card"><h2>Update ticket</h2><div class="form" style="grid-template-columns:1fr">
+<div class="field"><label for="a-st">Status</label><select id="a-st">${['Open','In progress','Waiting for customer','Escalated','Resolved'].map(x=>`<option ${x===t.status?'selected':''}>${x}</option>`).join('')}</select></div>
+<div class="field"><label for="a-pr">Priority</label><select id="a-pr">${['Critical','High','Medium','Low'].map(x=>`<option ${x===t.priority?'selected':''}>${x}</option>`).join('')}</select></div>
+<div class="field"><label for="a-as">Assignee</label><select id="a-as"><option value="">Unassigned</option>${(ps?['M. Bierman','A. Nguyen']:['T. Curiel','K. Lee','D. Chen','H. Lucas']).map(x=>`<option ${x===t.assignee?'selected':''}>${x}</option>`).join('')}</select></div></div>
+<dl class="kv" style="margin-top:14px"><dt>SLA</dt><dd class="sla ${s}">${l}</dd><dt>Age</dt><dd>${ageDays(t)} days</dd><dt>Account manager</dt><dd>${AM[t.customer]}</dd></dl>
+<div class="btnrow"><button class="btn p" id="a-save">Save changes</button></div>
+${ps?`<div class="btnrow" style="justify-content:stretch"><button class="btn s" style="width:100%" data-triage="${t.key}">Open PSIRT triage form</button></div>`:''}</div></div>`}
+function triage(){const t=S.tickets.find(x=>x.key===param);const p=t.psirt||{};return `
+<button class="back" data-agent="${t.key}">← Back to ${t.key}</button>
+<h1>Vulnerability triage · <span class="key">${t.key}</span></h1><p class="lead">Restricted to PSIRT and the customer's account manager. Evidence stays in the secure repository, never in the ticket.</p>
+<form class="card" id="trf" novalidate><h2>Triage decision</h2>
+<div class="radios" style="margin-bottom:16px">${['Valid and in scope','Not applicable','Duplicate','Need more information'].map((x,i)=>`<label><input type="radio" name="dec" value="${x}" ${i===0?'checked':''}> ${x}</label>`).join('')}</div>
+<div class="form">
+<div class="field"><label for="t-prod">Affected product <span class="req">*</span></label><select id="t-prod">${['TMH Recon Agent','TMH Report Portal','TMH Scanner CLI'].map(x=>`<option ${x===p.product?'selected':''}>${x}</option>`).join('')}</select></div>
+<div class="field"><label for="t-ver">Affected versions <span class="req">*</span></label><input id="t-ver" value="${esc(p.versions||'')}"></div>
+<div class="field"><label for="t-cvss">CVSS v3.1 base score <span class="req">*</span></label><input id="t-cvss" type="number" step="0.1" min="0" max="10" value="${p.cvss??''}"><div class="err" id="e-cvss" hidden>Enter a score from 0.0 to 10.0.</div></div>
+<div class="field"><label>Severity (calculated)</label><div id="t-sev" style="padding-top:6px">${p.cvss!=null?pill(sev(p.cvss)):'<span class="hint">Enter a score</span>'}</div><div class="hint">Calculated from the score, so it is not stored separately.</div></div>
+<div class="field"><label for="t-cve">CVE ID</label><input id="t-cve" value="${esc(p.cve||'Pending')}"></div>
+<div class="field"><label for="t-due">Disclosure due date</label><input id="t-due" type="date" value="${p.due||''}"><div class="hint">90 days from receipt by default.</div></div>
+<div class="field full"><label for="t-ev">Evidence location (secure repository link) <span class="req">*</span></label><input id="t-ev" value="https://vault.tmh.internal/psirt/${t.key.slice(-4)}"></div>
+</div><div class="btnrow"><button type="button" class="btn s" data-agent="${t.key}">Cancel</button><button class="btn p" type="submit">Save and notify account manager</button></div></form>`}
+
+/* ---------- Account manager ---------- */
+const amT=()=>S.tickets.filter(t=>AM[t.customer]==='Hob Lucas');
+function dash(){const r=amT(),open=r.filter(t=>t.status!=='Resolved');const by={};open.forEach(t=>by[t.customer]=(by[t.customer]||0)+1);const max=Math.max(1,...Object.values(by));
+const att=open.filter(t=>slaState(t)[0]!=='ok');return `
+<h1>Good morning, Hob</h1><p class="lead">Every open request for your customers in one place. This is the screen the account team asked for in our Phase 2 interviews.</p>
+<div class="tiles"><div class="tile"><div class="v">${open.length}</div><div class="l">Open requests</div></div><div class="tile ${att.length?'warn':''}"><div class="v">${att.length}</div><div class="l">At risk or breached</div></div><div class="tile"><div class="v">${open.filter(t=>t.status==='Waiting for customer').length}</div><div class="l">Waiting on customer</div></div><div class="tile"><div class="v">${open.filter(t=>t.type==='Vulnerability report').length}</div><div class="l">PSIRT reports</div></div></div>
+<div class="grid2"><div class="card"><h2>Needs attention</h2>${att.length?`<div class="tblwrap" style="border:0"><table><tbody>${att.map(t=>{const[s,l]=slaState(t);return `<tr class="click" data-amopen="${t.key}" tabindex="0"><td class="key">${t.key}</td><td>${t.customer}</td><td class="sla ${s}">${l}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="hint">Nothing is at risk right now.</p>'}</div>
+<div class="card"><h2>Open requests by customer</h2><div style="display:flex;flex-direction:column;gap:10px">${Object.entries(by).map(([c,n])=>`<div><div style="display:flex;justify-content:space-between;font-size:13px"><span>${c}</span><b style="font-variant-numeric:tabular-nums">${n}</b></div><div class="bar"><i style="width:${n/max*100}%"></i></div></div>`).join('')}</div></div></div>
+<div class="btnrow" style="justify-content:flex-start"><button class="btn s" data-go="aging">Open the aging report</button></div>`}
+function aging(){const r=amT().filter(t=>t.status!=='Resolved').sort((a,b)=>ageDays(b)-ageDays(a));const avg=r.length?(r.reduce((a,t)=>a+ageDays(t),0)/r.length).toFixed(1):'0';return `
+<button class="back" data-go="dash">← Dashboard</button><h1>Open request aging</h1><p class="lead">Hob Lucas's customers, oldest first, as of Dec 14, 2026.</p>
+<div class="tblwrap"><table><thead><tr><th>Ticket</th><th>Customer</th><th>Type</th><th>Priority</th><th>Status</th><th class="num">Age (days)</th><th>SLA</th></tr></thead><tbody>
+${r.map(t=>{const[s,l]=slaState(t);return `<tr class="click" data-amopen="${t.key}" tabindex="0"><td class="key">${t.key}</td><td>${t.customer}</td><td>${t.type}</td><td>${pill(t.priority)}</td><td>${st(t.status)}</td><td class="num">${ageDays(t)}</td><td class="sla ${s}">${l}</td></tr>`}).join('')}
+<tr><td colspan="5"><b>Total: ${r.length} open</b></td><td class="num"><b>Avg ${avg}</b></td><td></td></tr></tbody></table></div>`}
+
+/* ---------- events ---------- */
+function bind(){
+  document.querySelectorAll('[data-v]').forEach(a=>a.onclick=e=>{e.preventDefault();pre=null;go(a.dataset.v)});
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{pre=b.dataset.type||null;go(b.dataset.go)});
+  const act=(sel,fn)=>document.querySelectorAll(sel).forEach(el=>{el.onclick=()=>fn(el);el.onkeydown=e=>{if(e.key==='Enter')fn(el)}});
+  act('[data-open]',el=>go('cdetail',el.dataset.open));
+  act('[data-agent]',el=>go('adetail',el.dataset.agent));
+  act('[data-triage]',el=>go('triage',el.dataset.triage));
+  act('[data-amopen]',el=>{const t=S.tickets.find(x=>x.key===el.dataset.amopen);role=t.type==='Vulnerability report'?'psirt':'agent';save();go('adetail',t.key);toast('Opened as '+(role==='psirt'?'PSIRT':'agent')+' view')});
+  const rs=$('#reset');if(rs)rs.onclick=()=>{S=seed();save();toast('Demo data reset');render()};
+  const nf=$('#newf');if(nf)nf.onsubmit=e=>{e.preventDefault();
+    const type=$('#f-type').value,sum=$('#f-sum').value.trim(),desc=$('#f-desc').value.trim();
+    $('#e-type').hidden=!!type;$('#e-sum').hidden=!!sum;$('#e-desc').hidden=!!desc;if(!type||!sum||!desc)return;
+    const ps=type==='Vulnerability report';const key=ps?'TMH-PSIRT-'+String(S.nextPsirt++).padStart(4,'0'):'TMH-'+(S.next++);
+    S.tickets.push({key,customer:'Northwind Health',contact:'Dana Ruiz',type,summary:sum,priority:$('#f-urg').value,status:'Open',assignee:'',created:NOW.toISOString().slice(0,16),comments:[{by:'Dana Ruiz',at:NOW.toISOString().slice(0,16),text:desc}],psirt:ps?{product:'TMH Recon Agent',versions:'',cvss:null,cve:'Pending',due:new Date(NOW.getTime()+90*864e5).toISOString().slice(0,10)}:undefined});
+    save();go('confirm',key)};
+  const cs=$('#c-send');if(cs)cs.onclick=()=>{const v=$('#c-reply').value.trim();if(!v)return toast('Type a reply first');const t=S.tickets.find(x=>x.key===param);t.comments.push({by:'Dana Ruiz',at:NOW.toISOString().slice(0,16),text:v});if(t.status==='Waiting for customer')t.status='In progress';save();render();toast('Reply sent')};
+  const qs=$('#q-st');if(qs){qs.onchange=()=>{filt.status=qs.value;render()};$('#q-pr').onchange=e=>{filt.pri=e.target.value;render()}}
+  const as=$('#a-send');if(as)as.onclick=()=>{const v=$('#a-cmt').value.trim();if(!v)return toast('Type a comment first');const t=S.tickets.find(x=>x.key===param);const int=document.querySelector('input[name=vis]:checked').value==='int';t.comments.push({by:ROLES[role].who.split(' · ')[0],at:NOW.toISOString().slice(0,16),text:v,internal:int});save();render();toast(int?'Internal note added':'Reply sent to customer')};
+  const sv=$('#a-save');if(sv)sv.onclick=()=>{const t=S.tickets.find(x=>x.key===param);const old=t.status;t.status=$('#a-st').value;t.priority=$('#a-pr').value;t.assignee=$('#a-as').value;if(old!==t.status)t.comments.push({by:'System',at:NOW.toISOString().slice(0,16),text:`Status changed from ${old} to ${t.status}. Customer notified by email.`,internal:false});save();render();toast('Ticket updated')};
+  const cv=$('#t-cvss');if(cv)cv.oninput=()=>{const s=sev(cv.value);$('#t-sev').innerHTML=s?pill(s==='None'?'Low':s):'<span class="hint">Enter a score</span>'};
+  const tf=$('#trf');if(tf)tf.onsubmit=e=>{e.preventDefault();const c=parseFloat($('#t-cvss').value);if(!(c>=0&&c<=10)){$('#e-cvss').hidden=false;return}
+    const t=S.tickets.find(x=>x.key===param);t.psirt={product:$('#t-prod').value,versions:$('#t-ver').value,cvss:c,cve:$('#t-cve').value,due:$('#t-due').value};
+    const s=sev(c);if(s&&s!=='None')t.priority=s;const dec=document.querySelector('input[name=dec]:checked').value;
+    t.comments.push({by:'M. Bierman',at:NOW.toISOString().slice(0,16),text:`Triage: ${dec}. CVSS ${c} (${s}).${s==='Critical'||s==='High'?' Account manager notified.':''}`,internal:true});
+    if(dec==='Not applicable'||dec==='Duplicate')t.status='Resolved';else if(t.status==='Open')t.status='In progress';
+    if(!t.assignee)t.assignee='M. Bierman';save();go('adetail',t.key);toast(s==='Critical'||s==='High'?'Saved. Hob Lucas was notified.':'Triage saved')};
+}
+document.querySelectorAll('.roles button').forEach(b=>b.onclick=()=>{pre=null;setRole(b.dataset.role)});
+go(ROLES[role].home);
+</script>
+</body></html>
